@@ -76,6 +76,22 @@
   .help { padding:16px 8px 0; font-size:14.5px; line-height:1.55; color:#d8c9a3; }
   .help b { color:#e8b34b; }
   a { color:#e8b34b; }
+  @media (orientation: landscape) {
+    .wrap { max-width:100%; padding:6px; }
+    .help { display:none; }
+    .console { height:calc(100dvh - 12px); box-sizing:border-box;
+      display:grid; align-items:center; justify-items:center;
+      grid-template-columns:auto 1fr auto;
+      grid-template-rows:1fr auto;
+      grid-template-areas:"dpad screen ab" "dpad screen pills";
+      padding:10px 14px; }
+    .bezel { grid-area:screen; width:100%; }
+    .brandrow { display:none; }
+    .deck { display:contents; }
+    .dpad { grid-area:dpad; margin:0; align-self:center; }
+    .ab { grid-area:ab; margin:0; align-self:center; }
+    .pills { grid-area:pills; margin:6px 0 0; justify-self:center; gap:18px; }
+  }
   @media (min-width:700px) {
     .dpad { grid-template-columns:repeat(3,58px); grid-template-rows:repeat(3,58px); }
     .abtn { width:74px; height:74px; }
@@ -115,7 +131,7 @@
     </div>
   </div>
   <div class="help">
-    <p><b>How to play:</b> tap START GAME on the screen, then use the handheld's own buttons below it. Meet Prof. Sage, pick your starter, and check the tall grass. Ma heals your posse, and the Prof. refills your Snare Orbs. Your game saves itself as you play. A real keyboard works too: arrows move, X is A, Z is B, Enter is Start.</p>
+    <p><b>How to play:</b> tap START GAME on the screen, then use the handheld's own buttons. Turn your phone sideways and it becomes a landscape handheld: D-pad on the left, A/B on the right, Select and Start under them. Meet Prof. Sage, pick your starter, and check the tall grass. Ma heals your posse, and the Prof. refills your Snare Orbs. Your game saves itself as you play. A real keyboard works too: arrows move, X is A, Z is B, Enter is Start.</p>
     <p>You can also download the ROM from the <a href="https://github.com/jadestaticbuilds/pocket-posse">GitHub repo</a> and play it in Delta or any GBA emulator.</p>
   </div>
 </div>
@@ -126,6 +142,10 @@
     if (!bezel || !game) return;
     var avail = bezel.clientWidth - 14;
     var s = Math.floor(avail / 240);
+    if (window.innerWidth > window.innerHeight) {
+      var sh = Math.floor((window.innerHeight - 84) / 160);
+      if (sh < s) s = sh;
+    }
     if (s >= 2) {
       if (s > 4) s = 4;
       game.style.width = (240 * s) + 'px';
