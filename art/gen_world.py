@@ -54,7 +54,7 @@ def gen_font():
     for i, ch in enumerate(chars):
         x = (i % 16) * 8
         y = (i // 16) * 8
-        d.text((x, y - 1), ch, font=f, fill=1)
+        d.text((x, y), ch, font=f, fill=1)
     # OBJ version keeps index-0 backgrounds (sprites); BG version gets panel
     # backgrounds (index 2) so glyphs sit opaquely on the message panel.
     obj_tiles = tiles.copy()
