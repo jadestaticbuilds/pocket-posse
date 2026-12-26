@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Pocket Posse — a tiny GBA monster-catcher</title>
+<meta name="description" content="Pocket Posse: an original western monster-catcher homebrew game for Game Boy Advance. Pick a starter, wander the tall grass, snare wild critters. Plays right in your browser.">
+<style>
+  html, body { margin:0; padding:0; background:#14100c; color:#f3e9d2;
+    font-family: Georgia, 'Times New Roman', serif; }
+  * { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+  header { text-align:center; padding:18px 12px 6px; }
+  h1 { margin:0; font-size:28px; letter-spacing:2px; color:#e8b34b; }
+  p.sub { margin:6px 0 0; font-size:15px; color:#c9b48a; }
+  #game { max-width:860px; margin:10px auto 4px; aspect-ratio: 3 / 2; }
+  .help { max-width:860px; margin:0 auto; padding:8px 16px 26px; font-size:14.5px;
+    line-height:1.55; color:#d8c9a3; }
+  .help b { color:#e8b34b; }
+  a { color:#e8b34b; }
+</style>
+</head>
+<body>
+<header>
+  <h1>POCKET POSSE</h1>
+  <p class="sub">An original western monster-catcher, built as a real Game Boy Advance game. It plays right here.</p>
+</header>
+<div id="game"></div>
+<div class="help">
+  <p><b>How to play:</b> tap the game, then use the on-screen controls (or a keyboard: arrows move, Z is B, X is A, Enter is Start). Meet Prof. Sage, pick your starter, and check the tall grass. Ma heals your posse, and the Prof. refills your Snare Orbs. Your game saves itself as you play.</p>
+  <p>On a phone or tablet, this plays best in landscape. You can also download the ROM from the <a href="https://github.com/jadestaticbuilds/pocket-posse">GitHub repo</a> and play it in Delta or any GBA emulator.</p>
+</div>
+<script>
+  window.EJS_player = '#game';
+  window.EJS_core = 'mgba';
+  window.EJS_gameUrl = 'pocket-posse.gba';
+  window.EJS_gameName = 'Pocket Posse';
+  window.EJS_color = '#e8b34b';
+  window.EJS_startOnLoaded = false;
+  window.EJS_pathtodata = 'https://cdn.emulatorjs.org/stable/data/';
+</script>
+<script src="https://cdn.emulatorjs.org/stable/data/loader.js"></script>
+</body>
+</html>
