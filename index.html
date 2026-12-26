@@ -85,7 +85,8 @@
       grid-template-rows:1fr auto;
       grid-template-areas:"dpad screen ab" "dpad screen pills";
       padding:10px 14px; }
-    .bezel { grid-area:screen; width:100%; }
+    .bezel { grid-area:screen; width:100%;
+      max-width:calc((100dvh - 96px) * 1.5); margin:0 auto; }
     .brandrow { display:none; }
     .deck { display:contents; }
     .dpad { grid-area:dpad; margin:0; align-self:center; }
@@ -136,30 +137,6 @@
   </div>
 </div>
 <script>
-  function fitScreen() {
-    var bezel = document.querySelector('.bezel');
-    var game = document.getElementById('game');
-    if (!bezel || !game) return;
-    var avail = bezel.clientWidth - 14;
-    var s = Math.floor(avail / 240);
-    if (window.innerWidth > window.innerHeight) {
-      var sh = Math.floor((window.innerHeight - 84) / 160);
-      if (sh < s) s = sh;
-    }
-    if (s >= 2) {
-      if (s > 4) s = 4;
-      game.style.width = (240 * s) + 'px';
-      game.style.height = (160 * s) + 'px';
-      game.style.margin = '0 auto';
-    } else {
-      game.style.width = '';
-      game.style.height = '';
-      game.style.margin = '';
-    }
-  }
-  window.addEventListener('resize', fitScreen);
-</script>
-<script>
   window.EJS_player = '#game';
   window.EJS_core = 'mgba';
   window.EJS_gameUrl = 'pocket-posse.gba';
@@ -188,7 +165,6 @@
     1: {}, 2: {}, 3: {}
   };
 </script>
-<script>fitScreen();</script>
 <script src="https://cdn.emulatorjs.org/stable/data/loader.js"></script>
 <script>
   function sendKey(type, btn) {
