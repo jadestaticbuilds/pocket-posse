@@ -149,3 +149,24 @@ walls are 8px so it cannot tunnel). Verified by position dump.
   visibly for a moment.
 - Guide has no scrolling/paging: all 18 species fit on one screen by
   design. If the roster grows past ~18, it will need pages.
+
+## Copilot audit fixes (Dec 25, 2026, George's yes on findings 1 and 2)
+
+Copilot's post-Stage-1 audit raised 4 findings; Strider verified each against
+the code. George approved fixing 1 and 2 only (3 = save checksum, skipped as
+low-value; 4 = LSL byte range, negligible behind its checksum).
+
+1. **Level cap.** `award_xp` could push a member past level 100 (loader then
+   rejects the save) and banked XP at the cap could eventually wrap u16. Fix:
+   the level-up loop stops at 100 and XP is zeroed at the cap.
+2. **Loaded position terrain check.** The v3 loader bounds-checked the saved
+   position but not the terrain. Fix: both feet sample points are tested with
+   `solid_at_px` (walls and NPC tiles); a corrupt position falls back to the
+   town spawn (184,120) with the party intact.
+
+Rebuilt ROM: 191,916 bytes. Harness verification (scripted-only,
+`tests/fixcheck/`): fresh game saves v3 at spawn; a save with its position
+bytes corrupted to (0,0) inside the border trees loads with the party intact
+and the player at spawn (`s3_world.png`, `s3_summary.png`); a member poked to
+level 100 / 40,000 XP wins a real battle and ends at LEVEL 100, XP 0
+(`s2_party2.bin`) instead of 101.

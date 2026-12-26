@@ -302,6 +302,7 @@ static int xp_next(int level) { return level * level * 4 + 8; }
 #define SAVE_MAGIC0 0x50
 #define SAVE_VERSION 3
 static void save_game(int px, int py);
+static int solid_at_px(int x, int y);
 static int load_game(int* px, int* py) {
     if (MEM_SRAM[0] != SAVE_MAGIC0 || MEM_SRAM[1] != 'P' || MEM_SRAM[2] != 'O' || MEM_SRAM[3] != 'S')
         return 0;
@@ -329,6 +330,11 @@ static int load_game(int* px, int* py) {
     int x = MEM_SRAM[48] | (MEM_SRAM[49] << 8);
     int y = MEM_SRAM[50] | (MEM_SRAM[51] << 8);
     if (x > MAP_W * 8 - 16 || y > MAP_H * 8 - 16) return 0;
+    // Terrain check (Copilot audit fix 2): never spawn inside a wall or on
+    // an NPC tile; a corrupt position falls back to the town spawn with the
+    // party intact. Reachable positions always pass: movement itself gates
+    // on these same two feet points.
+    if (solid_at_px(x + 3, y + 13) || solid_at_px(x + 12, y + 13)) { x = 23 * 8; y = 15 * 8; }
     *px = x;
     *py = y;
     has_badge = MEM_SRAM[52] ? 1 : 0;
@@ -713,13 +719,16 @@ static int award_xp(void) {
     int gain = foe.level * 6 + 4;
     m->xp += gain;
     int leveled = 0;
-    while (m->xp >= xp_next(m->level)) {
+    while (m->level < 100 && m->xp >= xp_next(m->level)) {
         m->xp -= xp_next(m->level);
         int oldmax = mon_maxhp(m);
         m->level++;
         m->hp += mon_maxhp(m) - oldmax;
         leveled = 1;
     }
+    // Level cap (Copilot audit fix 1): at 100 no XP stays banked, so xp can
+    // never wrap u16 or push a member past the loader's level<=100 check.
+    if (m->level >= 100) m->xp = 0;
     return leveled;
 }
 static void exit_battle(void) {
