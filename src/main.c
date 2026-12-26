@@ -589,7 +589,7 @@ static void battle_update(void) {
     }
     switch (bt_phase) {
     case BP_INTRO:
-        if (key_hit(KEY_A) || key_hit(KEY_START)) {
+        if (key_hit(KEY_A) || key_hit(KEY_B) || key_hit(KEY_START)) {
             bt_cursor = 0;
             battle_menu_draw();
             bt_phase = BP_MENU;
@@ -637,7 +637,7 @@ static void battle_update(void) {
         resolve_update();
         break;
     case BP_MSG_WAIT:
-        if (key_hit(KEY_A) || key_hit(KEY_START)) {
+        if (key_hit(KEY_A) || key_hit(KEY_B) || key_hit(KEY_START)) {
             if (bt_after_msg == BP_MENU) { bt_cursor = 0; battle_menu_draw(); bt_phase = BP_MENU; }
             else if (bt_after_msg == BP_RESOLVE) { resolve_begin_attack(1); bt_phase = BP_RESOLVE; }
             else if (bt_after_msg == BP_DONE) bt_phase = BP_DONE;
@@ -788,7 +788,7 @@ static void world_update(void) {
 // ------------------------------------------------------------------ intro + choice
 static int intro_page = 0;
 static void intro_update(void) {
-    if (key_hit(KEY_A) || key_hit(KEY_START)) {
+    if (key_hit(KEY_A) || key_hit(KEY_B) || key_hit(KEY_START)) {
         intro_page++;
         text_clear();
         if (intro_page == 1) show_msg("THIS HERE'S POSSE VALLEY.", "CRITTERS ROAM THE TALL", "GRASS, WILD AS THE WIND.");
@@ -809,7 +809,7 @@ static void choose_update(void) {
     sprite(1, 88, 52, 3, OT_MINE, 1, 0);
     sprite(2, 160, 52, 3, OT_THIRD, 2, 0);
     if (choose_confirm) {
-        if (key_hit(KEY_A) || key_hit(KEY_START)) {
+        if (key_hit(KEY_A) || key_hit(KEY_B) || key_hit(KEY_START)) {
             party[0].species = (u8)choose_sel;
             party[0].level = 5;
             party[0].xp = 0;
