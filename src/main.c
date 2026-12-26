@@ -154,7 +154,7 @@ static void load_static_tiles(void) {
             obj[(OT_ORB + k) * 8 + w] = orb_tiles[orb_src[k] * 8 + w];
     for (int w = 0; w < 8; w++) obj[OT_CURSOR * 8 + w] = orb_tiles[2 * 8 + w];
     // font glyphs for sprite text on the title screen (OBJ tiles 512+, above the Mode 3 bitmap)
-    for (int w = 0; w < (int)(sizeof(font_tiles) / 4); w++) obj[512 * 8 + w] = font_obj_tiles[w];
+    for (int w = 0; w < (int)(sizeof(font_obj_tiles) / 4); w++) obj[512 * 8 + w] = font_obj_tiles[w];
 }
 static void load_critter_obj(int slot_tile, int sp, int back, int palbank) {
     const unsigned int* t = critter_tiles(sp, back);
@@ -210,7 +210,7 @@ static void hp_bar(int x, int y, int hp, int maxhp) {
 }
 
 // ------------------------------------------------------------------ party
-typedef struct { u8 species, level, xp, hp; } Member;
+typedef struct { u8 species, level; u16 xp, hp; } Member;
 static Member party[6];
 static int party_n = 0;
 static int orbs = 5;
@@ -227,32 +227,46 @@ static void save_game(int px, int py);
 static int load_game(int* px, int* py) {
     if (MEM_SRAM[0] != SAVE_MAGIC0 || MEM_SRAM[1] != 'P' || MEM_SRAM[2] != 'O' || MEM_SRAM[3] != 'S')
         return 0;
+    if (MEM_SRAM[6] != 2) return 0;  // save format version
     party_n = MEM_SRAM[4];
     if (party_n < 1 || party_n > 6) return 0;
     orbs = MEM_SRAM[5];
+    if (orbs > 99) orbs = 99;
+    int alive = 0;
     for (int i = 0; i < 6; i++) {
-        party[i].species = MEM_SRAM[8 + i * 4 + 0];
-        party[i].level = MEM_SRAM[8 + i * 4 + 1];
-        party[i].xp = MEM_SRAM[8 + i * 4 + 2];
-        party[i].hp = MEM_SRAM[8 + i * 4 + 3];
-        if (i < party_n && (party[i].species > 6 || party[i].level < 1 || party[i].level > 100))
-            return 0;
+        party[i].species = MEM_SRAM[8 + i * 6 + 0];
+        party[i].level = MEM_SRAM[8 + i * 6 + 1];
+        party[i].xp = MEM_SRAM[8 + i * 6 + 2] | (MEM_SRAM[8 + i * 6 + 3] << 8);
+        party[i].hp = MEM_SRAM[8 + i * 6 + 4] | (MEM_SRAM[8 + i * 6 + 5] << 8);
+        if (i < party_n) {
+            if (party[i].species > 6 || party[i].level < 1 || party[i].level > 100)
+                return 0;
+            int mh = mon_maxhp(&party[i]);
+            if (party[i].hp > mh) party[i].hp = mh;
+            if (party[i].hp > 0) alive++;
+        }
     }
-    *px = MEM_SRAM[40] | (MEM_SRAM[41] << 8);
-    *py = MEM_SRAM[42] | (MEM_SRAM[43] << 8);
+    if (!alive) return 0;  // a real save always has someone standing (blackout heals)
+    int x = MEM_SRAM[48] | (MEM_SRAM[49] << 8);
+    int y = MEM_SRAM[50] | (MEM_SRAM[51] << 8);
+    if (x > MAP_W * 8 - 16 || y > MAP_H * 8 - 16) return 0;
+    *px = x;
+    *py = y;
     return 1;
 }
 static void save_game(int px, int py) {
     MEM_SRAM[0] = SAVE_MAGIC0; MEM_SRAM[1] = 'P'; MEM_SRAM[2] = 'O'; MEM_SRAM[3] = 'S';
-    MEM_SRAM[4] = (u8)party_n; MEM_SRAM[5] = (u8)orbs;
+    MEM_SRAM[4] = (u8)party_n; MEM_SRAM[5] = (u8)orbs; MEM_SRAM[6] = 2;  // version
     for (int i = 0; i < 6; i++) {
-        MEM_SRAM[8 + i * 4 + 0] = party[i].species;
-        MEM_SRAM[8 + i * 4 + 1] = party[i].level;
-        MEM_SRAM[8 + i * 4 + 2] = party[i].xp;
-        MEM_SRAM[8 + i * 4 + 3] = party[i].hp;
+        MEM_SRAM[8 + i * 6 + 0] = party[i].species;
+        MEM_SRAM[8 + i * 6 + 1] = party[i].level;
+        MEM_SRAM[8 + i * 6 + 2] = party[i].xp & 0xFF;
+        MEM_SRAM[8 + i * 6 + 3] = (party[i].xp >> 8) & 0xFF;
+        MEM_SRAM[8 + i * 6 + 4] = party[i].hp & 0xFF;
+        MEM_SRAM[8 + i * 6 + 5] = (party[i].hp >> 8) & 0xFF;
     }
-    MEM_SRAM[40] = px & 0xFF; MEM_SRAM[41] = (px >> 8) & 0xFF;
-    MEM_SRAM[42] = py & 0xFF; MEM_SRAM[43] = (py >> 8) & 0xFF;
+    MEM_SRAM[48] = px & 0xFF; MEM_SRAM[49] = (px >> 8) & 0xFF;
+    MEM_SRAM[50] = py & 0xFF; MEM_SRAM[51] = (py >> 8) & 0xFF;
 }
 
 // ------------------------------------------------------------------ overworld
@@ -861,7 +875,7 @@ int main(void) {
     oam_hide_all();
     {
         u32* obj = TILE_OBJ_BASE;
-        for (int w = 0; w < (int)(sizeof(font_tiles) / 4); w++) obj[512 * 8 + w] = font_obj_tiles[w];
+        for (int w = 0; w < (int)(sizeof(font_obj_tiles) / 4); w++) obj[512 * 8 + w] = font_obj_tiles[w];
         cpu_copy16(MEM_OBJ_PAL + 7 * 16, text_pal, 16);
         cpu_copy16((void*)0x06000000, title_bitmap, 240 * 160);
     }

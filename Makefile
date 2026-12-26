@@ -1,13 +1,19 @@
-GCC = $(HOME)/workspace/tools/arm-gcc/bin/arm-none-eabi-gcc
-OBJCOPY = $(HOME)/workspace/tools/arm-gcc/bin/arm-none-eabi-objcopy
+# Toolchain: any arm-none-eabi GCC works. Override CROSS if yours lives
+# somewhere specific, e.g. make CROSS=$HOME/workspace/tools/arm-gcc/bin/arm-none-eabi-
+CROSS ?= arm-none-eabi-
+GCC = $(CROSS)gcc
+OBJCOPY = $(CROSS)objcopy
 CFLAGS = -mthumb -mthumb-interwork -mcpu=arm7tdmi -O2 -Wall -Wno-unused-variable -Wno-unused-function
 
 all: build/pocket-posse.gba
 
-build/crt0.o: src/crt0.s
+build:
+	mkdir -p build
+
+build/crt0.o: src/crt0.s | build
 	$(GCC) $(CFLAGS) -c $< -o $@
 
-build/main.o: src/main.c src/gba.h art/critters.h art/gfx.h art/map.h art/stage.h
+build/main.o: src/main.c src/gba.h art/critters.h art/gfx.h art/map.h art/stage.h | build
 	$(GCC) $(CFLAGS) -c $< -o $@
 
 build/pocket-posse.elf: build/crt0.o build/main.o src/gba.ld
