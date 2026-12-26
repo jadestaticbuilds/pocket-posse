@@ -202,30 +202,75 @@ def gen_ow_tiles():
         d.rectangle((2, 1, 5, 2), fill=7)
     T.append(tile8(sign))                                                     # 22 sign
     T.append(tile8(lambda d, p: speckle(d, 4, [7, 5], 4)))                    # 23 sand
+    def cactus(d, p):
+        d.rectangle((0, 0, 7, 7), fill=4)
+        d.rectangle((3, 1, 4, 7), fill=11)
+        d.rectangle((1, 2, 2, 4), fill=11); d.rectangle((5, 3, 6, 5), fill=11)
+        d.rectangle((3, 1, 3, 7), fill=12); d.point((4, 0), fill=13)
+    T.append(tile8(cactus))                                                   # 24 cactus
+    def cavemouth(d, p):
+        # NOTE: palette index 0 is the GBA backdrop colour, never a dark pixel;
+        # the opening uses index 11 (dark green) to read as deep shadow.
+        d.rectangle((0, 0, 7, 7), fill=5)
+        for _ in range(6):
+            d.point((random.randint(0, 7), random.randint(0, 7)), fill=8)
+        d.rectangle((2, 2, 5, 7), fill=11)
+        d.rectangle((3, 1, 4, 2), fill=11)
+    T.append(tile8(cavemouth))                                                # 25 cave mouth
+    def drygrass(d, p, off):
+        d.rectangle((0, 0, 7, 7), fill=4)
+        for x in range(8):
+            h = 3 + ((x + off) % 3)
+            d.line((x, 8, x, 8 - h), fill=5 if x % 2 else 14)
+            d.point((x, 8 - h), fill=7)
+    T.append(tile8(lambda d, p: drygrass(d, p, 0)))                           # 26 dry grass A
+    T.append(tile8(lambda d, p: drygrass(d, p, 1)))                           # 27 dry grass B
+    def cavewall(d, p):
+        d.rectangle((0, 0, 7, 7), fill=5)
+        for _ in range(7):
+            d.point((random.randint(0, 7), random.randint(0, 7)), fill=8)
+        d.line((0, 3, 7, 3), fill=8); d.line((4, 0, 4, 3), fill=8)
+        d.line((2, 4, 2, 7), fill=8)
+    T.append(tile8(cavewall))                                                 # 28 cave wall
+    def cavefloor(d, p):
+        d.rectangle((0, 0, 7, 7), fill=8)
+        for _ in range(5):
+            d.point((random.randint(0, 7), random.randint(0, 7)), fill=5)
+        d.point((1, 6), fill=15); d.point((6, 1), fill=15)
+    T.append(tile8(cavefloor))                                                # 29 cave floor
+    def rock(d, p):
+        d.rectangle((0, 0, 7, 7), fill=4)
+        d.rectangle((1, 3, 6, 6), fill=15); d.rectangle((2, 2, 5, 3), fill=15)
+        d.line((1, 6, 6, 6), fill=5); d.point((3, 3), fill=7)
+    T.append(tile8(rock))                                                     # 30 rock
     sheet = Image.new('P', (8 * len(T), 8), 0)
     for i, t in enumerate(T):
         sheet.paste(t, (i * 8, 0))
     return sheet
 
 # ------------------------------------------------------------------ town map
-MAPW, MAPH = 48, 34
-SOLID = {6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22}
+# Town is generated at its original 48x34 size (bit-identical to v1), then the
+# map is extended east to 64 wide with the desert route, ranch and Echo Cave.
+MAPW, MAPH = 64, 34
+TW = 48  # original town width
+NTILES = 31
+SOLID = {6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24, 25, 28, 30}
 HOUSE = [[10, 11, 11, 11, 12],
          [10, 11, 11, 11, 12],
          [13, 17, 14, 17, 15],
          [13, 14, 16, 14, 15]]
 
 def gen_map():
-    m = [[0] * MAPW for _ in range(MAPH)]
+    m = [[0] * TW for _ in range(MAPH)]
     # flower speckles
     for _ in range(60):
-        x, y = random.randint(1, MAPW - 2), random.randint(1, MAPH - 2)
+        x, y = random.randint(1, TW - 2), random.randint(1, MAPH - 2)
         m[y][x] = 1
     # main paths: vertical x=23..24, horizontal y=16..17
     for y in range(MAPH):
         for x in (23, 24):
             m[y][x] = 4
-    for x in range(MAPW):
+    for x in range(TW):
         for y in (16, 17):
             m[y][x] = 4
     # tall grass: SW field x 2..14, y 20..30 ; E patch x 36..45, y 20..27
@@ -257,12 +302,12 @@ def gen_map():
     # trees: border + clusters
     def tree(tx, ty):
         m[ty][tx] = 6; m[ty][tx + 1] = 7; m[ty + 1][tx] = 8; m[ty + 1][tx + 1] = 9
-    for x in range(0, MAPW - 1, 2):
+    for x in range(0, TW - 1, 2):
         tree(x, 0)
         tree(x, MAPH - 2)
     for y in range(2, MAPH - 3, 2):
         tree(0, y)
-        tree(MAPW - 2, y)
+        tree(TW - 2, y)
     for tx, ty in ((16, 4), (30, 20), (17, 24), (28, 6), (8, 12)):
         tree(tx, ty)
     # fences: yard by player house
@@ -273,7 +318,64 @@ def gen_map():
     m[14][22] = 22
     m[28][32] = 22
     m[24][15] = 22
-    return m
+    # ---------------------------------------------------------- east extension
+    # desert route + Ross Ranch + Echo Cave, x 48..63 on a sand base
+    full = [row[:] + [23] * (MAPW - TW) for row in m]
+    def tree2(tx, ty):
+        full[ty][tx] = 6; full[ty][tx + 1] = 7
+        full[ty + 1][tx] = 8; full[ty + 1][tx + 1] = 9
+    for x in range(TW, MAPW - 1, 2):
+        tree2(x, 0)
+        tree2(x, MAPH - 2)
+    for y in range(2, MAPH - 3, 2):
+        tree2(MAPW - 2, y)
+    # open the town's east border where the main path leaves town
+    for yy in (16, 17):
+        full[yy][46] = 4; full[yy][47] = 4
+    # desert path: east along y 16..17, then a spur north to the ranch door
+    for x in range(TW, 61):
+        full[16][x] = 4; full[17][x] = 4
+    for y in range(9, 16):
+        full[y][57] = 4; full[y][58] = 4
+    # ranch house at (56,5), dirt apron at its door (58,9)
+    for dy, row in enumerate(HOUSE):
+        for dx, t in enumerate(row):
+            full[5 + dy][56 + dx] = t
+    full[9][58] = 5
+    # dry grass fields: north patch x 49..55 y 6..11, south patch x 51..56 y 20..24
+    for y in range(6, 12):
+        for x in range(49, 56):
+            full[y][x] = 26 if (x + y) % 2 == 0 else 27
+    for y in range(20, 25):
+        for x in range(51, 57):
+            full[y][x] = 26 if (x + y) % 2 == 0 else 27
+    # cacti and rocks
+    for tx, ty in ((49, 4), (61, 4), (53, 13), (60, 13), (61, 20), (55, 19), (49, 31), (59, 22)):
+        full[ty][tx] = 24
+    for tx, ty in ((51, 15), (59, 18), (48, 8)):
+        full[ty][tx] = 30
+    # dirt speckle on plain sand (own RNG stream so the town stays untouched)
+    rng2 = random.Random(777)
+    for _ in range(50):
+        x, y = rng2.randint(TW, MAPW - 2), rng2.randint(2, MAPH - 3)
+        if full[y][x] == 23:
+            full[y][x] = 5
+    # Echo Cave: walled room x 50..61, y 25..31, entrance gap at (50,28)
+    for x in range(50, 62):
+        full[25][x] = 28; full[31][x] = 28
+    for y in range(25, 32):
+        full[y][50] = 28; full[y][61] = 28
+    for y in range(26, 31):
+        for x in range(51, 61):
+            full[y][x] = 29
+    full[27][50] = 25; full[29][50] = 25  # cave-mouth tiles flank the gap
+    full[28][50] = 29                    # the gap itself
+    full[27][54] = 28; full[29][57] = 28  # interior pillars
+    # new signs: ranch road (49,15), cave approach (48,31) - kept clear of the
+    # entrance corridor at (48..49, 16..28) so the gap stays reachable
+    full[15][49] = 22
+    full[31][48] = 22
+    return full
 
 def main():
     out = ["// generated by gen_world.py - do not edit"]
@@ -294,11 +396,11 @@ def main():
     for i in range(0, len(flat), 24):
         lines.append("    " + ', '.join(str(v) for v in flat[i:i + 24]) + ",")
     lines.append("};")
-    solid = [1 if t in SOLID else 0 for t in range(24)]
-    lines.append("static const unsigned char tile_solid[24] = { " +
+    solid = [1 if t in SOLID else 0 for t in range(NTILES)]
+    lines.append(f"static const unsigned char tile_solid[{NTILES}] = {{ " +
                  ', '.join(str(v) for v in solid) + " };")
-    grass = [1 if t in (2, 3) else 0 for t in range(24)]
-    lines.append("static const unsigned char tile_grass[24] = { " +
+    grass = [1 if t in (2, 3, 26, 27) else 0 for t in range(NTILES)]
+    lines.append(f"static const unsigned char tile_grass[{NTILES}] = {{ " +
                  ', '.join(str(v) for v in grass) + " };")
     with open(os.path.join(OUT, 'map.h'), 'w') as f:
         f.write('\n'.join(lines) + '\n')

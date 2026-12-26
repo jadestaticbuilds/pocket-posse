@@ -9,18 +9,27 @@ All critters, art, and code are original. No Nintendo assets.
 ## The game
 
 - Meet **Prof. Sage**, pick one of three starters: **Embercalf** (Fire),
-  **Puddlehound** (Water), or **Bramblekit** (Grass)
+  **Puddlehound** (Water), or **Bramblekit** (Grass) — each evolves at
+  level 14
 - Explore a small town: your house, the lab, a rest house. **Ma** heals your
   posse; the Prof. refills your Snare Orbs
-- Tall grass hides wild critters: **Dustbunny**, **Cactowl**, **Yipster**,
-  **Tumblin**
-- Turn-based battles: two moves per species, a Fire > Grass > Water > Fire
-  type triangle, XP and level-ups
+- East of town: a desert route with dry grass, **Prospector Pete**, and
+  **Echo Cave**. At the far end, **Ranch Boss Ross** guards the Ranch Badge
+  with a party of three
+- 18 critters to find. Tall grass hides **Dustbunny**, **Cactowl**,
+  **Yipster**, **Tumblin**, **Prairiedog**; the desert and cave have their
+  own locals
+- Turn-based battles: up to four moves per species, a Fire > Grass > Water >
+  Fire type triangle, burn / poison / drowse status effects, XP and
+  level-ups
 - Throw **Snare Orbs** to catch wild critters (weaken them first)
+- The **Field Guide** (Start, then A) tracks every species you've seen and
+  caught
 - Your game saves to SRAM automatically and reloads on the next boot
+  (save format v3)
 
-Controls: D-pad to move, A to talk/confirm, B to go back, Start for your
-posse summary.
+Controls: D-pad to move (hold B to run), A to talk/confirm, B to go back,
+Start for your posse summary and Field Guide.
 
 ## Build
 

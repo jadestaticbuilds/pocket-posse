@@ -165,6 +165,12 @@ MA_PAL = [(0, 0, 0), (38, 30, 44), (244, 196, 150), (216, 210, 200), (250, 200, 
 PROF_PAL = [(0, 0, 0), (38, 30, 44), (226, 172, 128), (90, 140, 200), (250, 250, 250),
             (240, 240, 235), (70, 70, 80), (60, 50, 44), (255, 255, 255),
             (20, 20, 30), (120, 120, 125)]
+PETE_PAL = [(0, 0, 0), (38, 30, 44), (226, 172, 128), (150, 110, 70), (250, 220, 90),
+            (96, 122, 60), (70, 58, 44), (100, 66, 36), (255, 255, 255),
+            (20, 20, 30), (216, 210, 200)]
+BOSS_PAL = [(0, 0, 0), (38, 30, 44), (196, 140, 96), (40, 36, 44), (200, 60, 60),
+            (28, 28, 36), (44, 40, 60), (30, 24, 28), (255, 255, 255),
+            (20, 20, 30), (60, 54, 50)]
 
 def person(direction, frame):
     im = Image.new('P', (16, 16), 0)
@@ -264,6 +270,8 @@ def main():
     out.append(emit_pal('player_pal', PLAYERPAL))
     out.append(emit_pal('ma_pal', MA_PAL))
     out.append(emit_pal('prof_pal', PROF_PAL))
+    out.append(emit_pal('pete_pal', PETE_PAL))
+    out.append(emit_pal('boss_pal', BOSS_PAL))
     out.append(emit('player_tiles', pack_tiles(sheet)))
     oc = gen_orb_cursor()
     out.append(emit_pal('orb_pal', ORBPAL))

@@ -73,6 +73,11 @@ int main(int argc, char** argv) {
                 if (!strcmp(b, "on")) keys |= (1u << bit); else keys &= ~(1u << bit);
                 core->setKeys(core, keys);
             }
+        } else if (sscanf(line, "poke %63s %63s", a, b) == 2) {
+            uint32_t addr = strtoul(a, NULL, 0);
+            uint32_t val = strtoul(b, NULL, 0);
+            core->rawWrite8(core, addr, -1, (uint8_t)val);
+            fprintf(stderr, "poked 0x%02X at 0x%08X\n", val & 0xFF, addr);
         } else if (sscanf(line, "dump %63s %63s %63s", a, b, path2) == 3) {
             uint32_t addr = strtoul(a, NULL, 0);
             long len = atol(b);

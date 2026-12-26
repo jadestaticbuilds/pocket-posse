@@ -11,63 +11,131 @@ static const char save_id[] __attribute__((used)) = "SRAM_V110";
 
 // ------------------------------------------------------------------ data
 enum { T_NORMAL, T_FIRE, T_WATER, T_GRASS };
-typedef struct { const char* name; u8 power; u8 type; } Move;
+enum { EFF_NONE, EFF_BURN, EFF_POISON, EFF_DROWSE };
+enum { ST_NONE, ST_BURN, ST_POISON, ST_DROWSE };
+typedef struct { const char* name; u8 power; u8 type; u8 eff; u8 eff_chance; } Move;
 typedef struct {
     const char* name; u8 type;
     u8 hp, atk, def, spd;
-    Move moves[2];
+    Move moves[4];
+    u8 evo;   // species index this one evolves into, or 0xFF
     const char* blurb1; const char* blurb2;
 } Species;
 
-static const Species SPECIES[7] = {
+#define NSPEC 18
+#define EVO_LEVEL 14
+#define MV(n, p, t) { n, p, t, EFF_NONE, 0 }
+#define MVE(n, p, t, e, c) { n, p, t, e, c }
+#define NOMOVE { "", 0, T_NORMAL, EFF_NONE, 0 }
+
+static const Species SPECIES[NSPEC] = {
     { "EMBERCALF",  T_FIRE,   48, 55, 46, 42,
-      {{"HOOF STOMP", 40, T_NORMAL}, {"EMBER SNORT", 45, T_FIRE}},
+      { MV("HOOF STOMP", 40, T_NORMAL), MVE("EMBER SNORT", 45, T_FIRE, EFF_BURN, 30),
+        MVE("COAL KICK", 55, T_FIRE, EFF_BURN, 20), NOMOVE }, 7,
       "A CALF WITH A FLAME TAIL.", "IT SNORTS EMBERS WHEN HAPPY." },
     { "PUDDLEHOUND", T_WATER, 50, 50, 50, 48,
-      {{"BOP", 40, T_NORMAL}, {"SPLASH JET", 45, T_WATER}},
+      { MV("BOP", 40, T_NORMAL), MV("SPLASH JET", 45, T_WATER),
+        MVE("RAIN NAP", 40, T_WATER, EFF_DROWSE, 30), MV("AQUA FANG", 55, T_WATER) }, 8,
       "A PUP WITH A DROPLET CREST.", "IT HEARS RAIN BEFORE IT FALLS." },
     { "BRAMBLEKIT", T_GRASS,  46, 52, 48, 55,
-      {{"PAW SWIPE", 40, T_NORMAL}, {"THORN SLAP", 45, T_GRASS}},
+      { MV("PAW SWIPE", 40, T_NORMAL), MVE("THORN SLAP", 45, T_GRASS, EFF_POISON, 30),
+        MVE("SPORE DRIFT", 40, T_GRASS, EFF_POISON, 40), MV("VINE LASH", 55, T_GRASS) }, 9,
       "A KITTEN WITH LEAF EARS.", "IT NAPS IN SUNBEAMS TO GROW." },
     { "DUSTBUNNY",  T_NORMAL, 44, 48, 44, 60,
-      {{"THUMP", 40, T_NORMAL}, {"DUST KICK", 45, T_NORMAL}},
+      { MV("THUMP", 40, T_NORMAL), MV("DUST KICK", 45, T_NORMAL),
+        MVE("DUST YAWN", 40, T_NORMAL, EFF_DROWSE, 35), MV("DOUBLE THUMP", 55, T_NORMAL) }, 0xFF,
       "A BUNNY THE COLOUR OF DUST.", "ITS KICKS RAISE WHOLE STORMS." },
     { "CACTOWL",    T_GRASS,  54, 50, 56, 30,
-      {{"PECK", 40, T_NORMAL}, {"CACTUS TAP", 45, T_GRASS}},
+      { MV("PECK", 40, T_NORMAL), MVE("CACTUS TAP", 45, T_GRASS, EFF_POISON, 20),
+        MVE("NEEDLE RAIN", 55, T_GRASS, EFF_POISON, 30), MVE("NIGHT HOOT", 40, T_NORMAL, EFF_DROWSE, 30) }, 0xFF,
       "AN OWL THAT GREW SPINES.", "IT BLOOMS ONCE EVERY SPRING." },
     { "YIPSTER",    T_NORMAL, 46, 56, 42, 62,
-      {{"NIP", 40, T_NORMAL}, {"DUST DASH", 45, T_NORMAL}},
+      { MV("NIP", 40, T_NORMAL), MV("DUST DASH", 45, T_NORMAL),
+        MVE("MOON YIP", 40, T_NORMAL, EFF_DROWSE, 25), MV("COYOTE RUSH", 55, T_NORMAL) }, 0xFF,
       "A COYOTE PUP, ALL EARS.", "IT YIPS AT THE MOON ON TIME." },
     { "TUMBLIN",    T_GRASS,  52, 46, 54, 36,
-      {{"ROLL", 40, T_NORMAL}, {"TWIG TOSS", 45, T_GRASS}},
+      { MV("ROLL", 40, T_NORMAL), MV("TWIG TOSS", 45, T_GRASS),
+        MV("TUMBLE RUSH", 55, T_NORMAL), MVE("SPORE ROLL", 45, T_GRASS, EFF_POISON, 25) }, 0xFF,
       "A TUMBLEWEED THAT WOKE UP.", "IT ROLLS WHERE THE WIND SAYS." },
+    { "EMBERBULL",  T_FIRE,   62, 70, 58, 50,
+      { MV("BULL RUSH", 55, T_NORMAL), MVE("FLAME HOOF", 60, T_FIRE, EFF_BURN, 30),
+        MVE("SEAR SNORT", 50, T_FIRE, EFF_BURN, 40), MV("STAMPEDE", 70, T_NORMAL) }, 0xFF,
+      "ITS HORNS CURVE LIKE EMBERS.", "A CHARGE YOU HEAR FOR MILES." },
+    { "FLOODHOUND", T_WATER,  64, 64, 62, 56,
+      { MV("CHOMP", 55, T_NORMAL), MV("SURGE BITE", 60, T_WATER),
+        MVE("TIDAL NAP", 45, T_WATER, EFF_DROWSE, 35), MV("DELUGE", 70, T_WATER) }, 0xFF,
+      "ITS TAIL CURLS LIKE A WAVE.", "IT OUTRUNS THE RAIN ITSELF." },
+    { "THORNLYNX",  T_GRASS,  58, 68, 58, 70,
+      { MV("CLAW", 55, T_NORMAL), MVE("THORN MAUL", 60, T_GRASS, EFF_POISON, 30),
+        MVE("BRIAR RUSH", 50, T_GRASS, EFF_POISON, 40), MV("AMBUSH", 70, T_NORMAL) }, 0xFF,
+      "A LYNX WITH THORN EARS.", "IT STRIKES BEFORE THE WIND." },
+    { "SANDJACK",   T_NORMAL, 50, 58, 46, 72,
+      { MV("QUICK KICK", 45, T_NORMAL), MVE("SAND FLING", 45, T_NORMAL, EFF_DROWSE, 25),
+        MV("JACK LUNGE", 60, T_NORMAL), MV("EAR SLAP", 40, T_NORMAL) }, 0xFF,
+      "EARS LIKE TWO SAILS.", "IT HEARS A COIN DROP AT DUSK." },
+    { "DUSTVULTURE", T_NORMAL, 56, 60, 50, 58,
+      { MV("TALON", 50, T_NORMAL), MV("GUST SLAP", 55, T_NORMAL),
+        MVE("DUST DEVIL", 60, T_NORMAL, EFF_DROWSE, 20), MV("SCAVENGE", 45, T_NORMAL) }, 0xFF,
+      "IT CIRCLES THE DESERT ROADS.", "PATIENT AS THE NOON SUN." },
+    { "RATTLECOIL", T_GRASS,  54, 62, 52, 48,
+      { MVE("COIL BITE", 50, T_NORMAL, EFF_POISON, 30), MVE("RATTLE SHAKE", 45, T_NORMAL, EFF_DROWSE, 30),
+        MVE("THORN FANG", 60, T_GRASS, EFF_POISON, 40), MV("CONSTRICT", 55, T_NORMAL) }, 0xFF,
+      "A SNAKE WITH A CACTUS CREST.", "ITS RATTLE WARNS YOU ONCE." },
+    { "CLIFFKID",   T_NORMAL, 58, 56, 64, 44,
+      { MV("HEADBUTT", 55, T_NORMAL), MV("ROCK CHIP", 50, T_NORMAL),
+        MV("KID CHARGE", 60, T_NORMAL), MV("SURE STEP", 40, T_NORMAL) }, 0xFF,
+      "A GOAT WITH GRANITE HORNS.", "IT CLIMBS WHAT OTHERS FLEE." },
+    { "ECHOBAT",    T_NORMAL, 46, 56, 42, 78,
+      { MV("WING SLAP", 45, T_NORMAL), MV("ECHO BITE", 50, T_NORMAL),
+        MVE("SCREECH", 40, T_NORMAL, EFF_DROWSE, 40), MV("DIVE BOMB", 60, T_NORMAL) }, 0xFF,
+      "ITS EARS MAP THE DARK.", "IT SINGS TO THE CAVE WALLS." },
+    { "GLOAMMOLE",  T_NORMAL, 60, 58, 60, 30,
+      { MV("DIG CLAW", 50, T_NORMAL), MV("GEM TOSS", 55, T_NORMAL),
+        MVE("DARK NAP", 40, T_NORMAL, EFF_DROWSE, 40), MV("TUNNEL RUSH", 60, T_NORMAL) }, 0xFF,
+      "A GEM GROWS ON ITS BROW.", "IT DIGS TOWARD THE DARK." },
+    { "CINDERMOTH", T_FIRE,   48, 60, 44, 66,
+      { MVE("EMBER WING", 50, T_FIRE, EFF_BURN, 30), MVE("CINDER DUST", 45, T_FIRE, EFF_BURN, 40),
+        MVE("MOTH DANCE", 40, T_NORMAL, EFF_DROWSE, 25), MV("PYRE FLIT", 60, T_FIRE) }, 0xFF,
+      "ITS WINGS SHED LIVE EMBERS.", "IT ORBITS ANY FLAME IT FINDS." },
+    { "PRAIRIEDOG", T_NORMAL, 52, 54, 50, 52,
+      { MV("BURROW BOP", 45, T_NORMAL), MVE("ALARM YIP", 40, T_NORMAL, EFF_DROWSE, 30),
+        MV("DIRT FLING", 50, T_NORMAL), MV("POP-UP JAB", 55, T_NORMAL) }, 0xFF,
+      "A SENTINEL OF THE GRASS.", "IT YIPS AT EVERY SHADOW." },
 };
-static const u8 WILD_TABLE[4] = { 3, 4, 5, 6 };
+// encounter tables by zone
+static const u8 TOWN_TABLE[5]   = { 3, 4, 5, 6, 17 };
+static const u8 DESERT_TABLE[5] = { 10, 11, 12, 13, 17 };
+static const u8 CAVE_TABLE[3]   = { 14, 15, 16 };
 
 // critter art lookup
-static const unsigned int* critter_tiles(int sp, int back) {
-    switch (sp * 2 + back) {
-        case 0: return critter0_front_tiles; case 1: return critter0_back_tiles;
-        case 2: return critter1_front_tiles; case 3: return critter1_back_tiles;
-        case 4: return critter2_front_tiles; case 5: return critter2_back_tiles;
-        case 6: return critter3_front_tiles; case 7: return critter3_back_tiles;
-        case 8: return critter4_front_tiles; case 9: return critter4_back_tiles;
-        case 10: return critter5_front_tiles; case 11: return critter5_back_tiles;
-        case 12: return critter6_front_tiles; case 13: return critter6_back_tiles;
-    }
-    return critter0_front_tiles;
-}
-static const unsigned short* critter_pal(int sp, int back) {
-    switch (sp * 2 + back) {
-        case 0: return critter0_front_pal; case 1: return critter0_back_pal;
-        case 2: return critter1_front_pal; case 3: return critter1_back_pal;
-        case 4: return critter2_front_pal; case 5: return critter2_back_pal;
-        case 6: return critter3_front_pal; case 7: return critter3_back_pal;
-        case 8: return critter4_front_pal; case 9: return critter4_back_pal;
-        case 10: return critter5_front_pal; case 11: return critter5_back_pal;
-        case 12: return critter6_front_pal; case 13: return critter6_back_pal;
-    }
-    return critter0_front_pal;
+static const unsigned int* const CRIT_TILES[NSPEC * 2] = {
+    critter0_front_tiles, critter0_back_tiles, critter1_front_tiles, critter1_back_tiles,
+    critter2_front_tiles, critter2_back_tiles, critter3_front_tiles, critter3_back_tiles,
+    critter4_front_tiles, critter4_back_tiles, critter5_front_tiles, critter5_back_tiles,
+    critter6_front_tiles, critter6_back_tiles, critter7_front_tiles, critter7_back_tiles,
+    critter8_front_tiles, critter8_back_tiles, critter9_front_tiles, critter9_back_tiles,
+    critter10_front_tiles, critter10_back_tiles, critter11_front_tiles, critter11_back_tiles,
+    critter12_front_tiles, critter12_back_tiles, critter13_front_tiles, critter13_back_tiles,
+    critter14_front_tiles, critter14_back_tiles, critter15_front_tiles, critter15_back_tiles,
+    critter16_front_tiles, critter16_back_tiles, critter17_front_tiles, critter17_back_tiles,
+};
+static const unsigned short* const CRIT_PALS[NSPEC * 2] = {
+    critter0_front_pal, critter0_back_pal, critter1_front_pal, critter1_back_pal,
+    critter2_front_pal, critter2_back_pal, critter3_front_pal, critter3_back_pal,
+    critter4_front_pal, critter4_back_pal, critter5_front_pal, critter5_back_pal,
+    critter6_front_pal, critter6_back_pal, critter7_front_pal, critter7_back_pal,
+    critter8_front_pal, critter8_back_pal, critter9_front_pal, critter9_back_pal,
+    critter10_front_pal, critter10_back_pal, critter11_front_pal, critter11_back_pal,
+    critter12_front_pal, critter12_back_pal, critter13_front_pal, critter13_back_pal,
+    critter14_front_pal, critter14_back_pal, critter15_front_pal, critter15_back_pal,
+    critter16_front_pal, critter16_back_pal, critter17_front_pal, critter17_back_pal,
+};
+static const unsigned int* critter_tiles(int sp, int back) { return CRIT_TILES[sp * 2 + back]; }
+static const unsigned short* critter_pal(int sp, int back) { return CRIT_PALS[sp * 2 + back]; }
+static int mon_nmoves(int sp) {
+    int n = 0;
+    for (int i = 0; i < 4; i++) if (SPECIES[sp].moves[i].power > 0) n++;
+    return n;
 }
 
 // ------------------------------------------------------------------ rng
@@ -127,6 +195,8 @@ static void load_palettes(void) {
     MEM_BG_PAL[0] = 0x76AD;  // backdrop = sky blue (battle sky band is palette index 0 = transparent)
     cpu_copy16(MEM_BG_PAL + 16, bg_pal, 16);
     cpu_copy16(MEM_BG_PAL + 32, battle_pal, 16);
+    cpu_copy16(MEM_OBJ_PAL + 1 * 16, pete_pal, 16);
+    cpu_copy16(MEM_OBJ_PAL + 2 * 16, boss_pal, 16);
     cpu_copy16(MEM_OBJ_PAL + 3 * 16, player_pal, 16);
     cpu_copy16(MEM_OBJ_PAL + 4 * 16, ma_pal, 16);
     cpu_copy16(MEM_OBJ_PAL + 5 * 16, prof_pal, 16);
@@ -210,10 +280,13 @@ static void hp_bar(int x, int y, int hp, int maxhp) {
 }
 
 // ------------------------------------------------------------------ party
-typedef struct { u8 species, level; u16 xp, hp; } Member;
+typedef struct { u8 species, level; u16 xp, hp; u8 status; } Member;
 static Member party[6];
 static int party_n = 0;
 static int orbs = 5;
+static u8 guide_seen[NSPEC];
+static u8 guide_caught[NSPEC];
+static int has_badge = 0;
 
 static int mon_maxhp(const Member* m) { return SPECIES[m->species].hp + m->level * 3 + 10; }
 static int mon_atk(const Member* m) { return SPECIES[m->species].atk + m->level * 2; }
@@ -222,12 +295,17 @@ static int mon_spd(const Member* m) { return SPECIES[m->species].spd + m->level 
 static int xp_next(int level) { return level * level * 4 + 8; }
 
 // ------------------------------------------------------------------ save
+// v3 layout: 0-3 magic, 4 party_n, 5 orbs, 6 version, 8..43 member records
+// (6 bytes each), 48..51 player pos, 52 badge flag, 53..55 guide seen
+// bitmask, 56..58 guide caught bitmask. v2 blobs fail the version check and
+// simply start a fresh game (no crash).
 #define SAVE_MAGIC0 0x50
+#define SAVE_VERSION 3
 static void save_game(int px, int py);
 static int load_game(int* px, int* py) {
     if (MEM_SRAM[0] != SAVE_MAGIC0 || MEM_SRAM[1] != 'P' || MEM_SRAM[2] != 'O' || MEM_SRAM[3] != 'S')
         return 0;
-    if (MEM_SRAM[6] != 2) return 0;  // save format version
+    if (MEM_SRAM[6] != SAVE_VERSION) return 0;  // save format version
     party_n = MEM_SRAM[4];
     if (party_n < 1 || party_n > 6) return 0;
     orbs = MEM_SRAM[5];
@@ -238,8 +316,9 @@ static int load_game(int* px, int* py) {
         party[i].level = MEM_SRAM[8 + i * 6 + 1];
         party[i].xp = MEM_SRAM[8 + i * 6 + 2] | (MEM_SRAM[8 + i * 6 + 3] << 8);
         party[i].hp = MEM_SRAM[8 + i * 6 + 4] | (MEM_SRAM[8 + i * 6 + 5] << 8);
+        party[i].status = ST_NONE;
         if (i < party_n) {
-            if (party[i].species > 6 || party[i].level < 1 || party[i].level > 100)
+            if (party[i].species >= NSPEC || party[i].level < 1 || party[i].level > 100)
                 return 0;
             int mh = mon_maxhp(&party[i]);
             if (party[i].hp > mh) party[i].hp = mh;
@@ -252,11 +331,16 @@ static int load_game(int* px, int* py) {
     if (x > MAP_W * 8 - 16 || y > MAP_H * 8 - 16) return 0;
     *px = x;
     *py = y;
+    has_badge = MEM_SRAM[52] ? 1 : 0;
+    for (int sp = 0; sp < NSPEC; sp++) {
+        guide_seen[sp]   = (MEM_SRAM[53 + sp / 8] >> (sp % 8)) & 1;
+        guide_caught[sp] = (MEM_SRAM[56 + sp / 8] >> (sp % 8)) & 1;
+    }
     return 1;
 }
 static void save_game(int px, int py) {
     MEM_SRAM[0] = SAVE_MAGIC0; MEM_SRAM[1] = 'P'; MEM_SRAM[2] = 'O'; MEM_SRAM[3] = 'S';
-    MEM_SRAM[4] = (u8)party_n; MEM_SRAM[5] = (u8)orbs; MEM_SRAM[6] = 2;  // version
+    MEM_SRAM[4] = (u8)party_n; MEM_SRAM[5] = (u8)orbs; MEM_SRAM[6] = SAVE_VERSION;
     for (int i = 0; i < 6; i++) {
         MEM_SRAM[8 + i * 6 + 0] = party[i].species;
         MEM_SRAM[8 + i * 6 + 1] = party[i].level;
@@ -267,6 +351,12 @@ static void save_game(int px, int py) {
     }
     MEM_SRAM[48] = px & 0xFF; MEM_SRAM[49] = (px >> 8) & 0xFF;
     MEM_SRAM[50] = py & 0xFF; MEM_SRAM[51] = (py >> 8) & 0xFF;
+    MEM_SRAM[52] = (u8)has_badge;
+    for (int b = 0; b < 3; b++) { MEM_SRAM[53 + b] = 0; MEM_SRAM[56 + b] = 0; }
+    for (int sp = 0; sp < NSPEC; sp++) {
+        if (guide_seen[sp])   MEM_SRAM[53 + sp / 8] |= (u8)(1 << (sp % 8));
+        if (guide_caught[sp]) MEM_SRAM[56 + sp / 8] |= (u8)(1 << (sp % 8));
+    }
 }
 
 // ------------------------------------------------------------------ overworld
@@ -275,13 +365,16 @@ static int pl_dir = 0;                      // 0 down 1 up 2 left 3 right
 static int pl_frame = 0, pl_anim = 0;
 static int cam_x = 0, cam_y = 0;
 
-typedef struct { int tx, ty, pal; const char* line1; const char* line2; int healer; } NPC;
-static const NPC NPCS[2] = {
-    { 24, 14, 4, "HOWDY, HON. YOUR CRITTERS", "LOOK TUCKERED OUT.", 1 },
-    { 40, 8, 5, "MIND THE TALL GRASS,", "PARTNER. THINGS POUNCE.", 0 },
+typedef struct { int tx, ty, pal; const char* line1; const char* line2; int healer; int boss; } NPC;
+#define NPCS_N 4
+static const NPC NPCS[NPCS_N] = {
+    { 24, 14, 4, "HOWDY, HON. YOUR CRITTERS", "LOOK TUCKERED OUT.", 1, 0 },
+    { 40, 8, 5, "MIND THE TALL GRASS,", "PARTNER. THINGS POUNCE.", 0, 0 },
+    { 52, 14, 1, "PETE'S THE NAME. GOLD?", "NAH. JUST GOOD ROCKS.", 0, 0 },
+    { 58, 10, 2, "WELL, WELL. A GREENHORN", "RIDES UP TO MY RANCH.", 0, 1 },
 };
 static int npc_at_tile(int tx, int ty) {
-    for (int i = 0; i < 2; i++) if (NPCS[i].tx == tx && NPCS[i].ty == ty) return i;
+    for (int i = 0; i < NPCS_N; i++) if (NPCS[i].tx == tx && NPCS[i].ty == ty) return i;
     return -1;
 }
 static int tile_at(int tx, int ty) {
@@ -305,7 +398,7 @@ static void build_world_map(void) {
 static void world_sprites(void) {
     int frame = pl_dir * 3 + pl_frame;
     sprite(10, pl_x - cam_x, pl_y - cam_y - 4, 1, OT_PLAYER + frame * 4, 3, 0);
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < NPCS_N; i++) {
         int sx = NPCS[i].tx * 8 - cam_x - 4;
         int sy = NPCS[i].ty * 8 - cam_y - 8;
         if (sx < -16 || sx > 240 || sy < -16 || sy > 160) {
@@ -333,8 +426,12 @@ static int bt_result = 0;
 static int bt_caught = 0;
 static int bt_timer = 0;
 static char bt_line1[32];
+static int bt_trainer = 0;          // 1 during the Ranch Boss battle
+static Member boss_party[3];
+static int boss_idx = 0;
 
-enum { BP_INTRO, BP_MENU, BP_MOVES, BP_MSG_WAIT, BP_RESOLVE, BP_CATCH, BP_DONE, BP_EXIT };
+enum { BP_INTRO, BP_MENU, BP_MOVES, BP_MSG_WAIT, BP_RESOLVE, BP_CATCH, BP_DONE, BP_EXIT,
+       BP_EVOLVE1, BP_EVOLVE2, BP_NEXTFOE, BP_BADGE };
 
 static int bt_after_msg = BP_MENU;
 
@@ -352,21 +449,36 @@ static int type_mult(int move_type, int def_type, int* den) {
     if (move_type == T_GRASS && def_type == T_FIRE) { *den = 2; return 1; }
     return 1;
 }
+static const char* status_tag(int st) {
+    if (st == ST_BURN) return "BRN";
+    if (st == ST_POISON) return "PSN";
+    if (st == ST_DROWSE) return "DRW";
+    return 0;
+}
 static void battle_draw_info(void) {
-    draw_box(0, 0, 16, 4);
+    draw_box(0, 0, 16, 5);
     draw_str(1, 1, SPECIES[foe.species].name);
-    draw_str(11, 1, "LV");
-    draw_int(13, 1, foe.level);
+    int fldig = foe.level >= 10 ? 2 : 1;
+    int flx = 15 - (2 + fldig);  // right-align LV+level so long names never collide
+    draw_str(flx, 1, "LV");
+    draw_int(flx + 2, 1, foe.level);
     hp_bar(1, 2, disp_hp_foe, mon_maxhp(&foe));
+    const char* ft = status_tag(foe.status);
+    if (ft) draw_str(1, 3, ft);
     Member* m = &party[bt_active];
     draw_box(14, 7, 16, 5);
     draw_str(15, 8, SPECIES[m->species].name);
-    draw_str(25, 8, "LV");
-    draw_int(27, 8, m->level);
+    int mdig = m->level >= 10 ? 2 : 1;
+    int mlx = 29 - (2 + mdig);
+    draw_str(mlx, 8, "LV");
+    draw_int(mlx + 2, 8, m->level);
     hp_bar(15, 9, disp_hp_mine, mon_maxhp(m));
+    const char* mt = status_tag(m->status);
+    if (mt) draw_str(15, 10, mt);
     draw_int(21, 10, disp_hp_mine);
-    draw_char(23, 10, '/');
-    draw_int(24, 10, mon_maxhp(m));
+    int hdigits = disp_hp_mine >= 100 ? 3 : disp_hp_mine >= 10 ? 2 : 1;
+    draw_char(21 + hdigits, 10, '/');
+    draw_int(22 + hdigits, 10, mon_maxhp(m));
 }
 static void battle_clear_area(void) {
     for (int y = 12; y < 20; y++)
@@ -395,34 +507,75 @@ static void battle_moves_draw(void) {
     battle_clear_area();
     draw_box(0, 12, 30, 8);
     const Species* s = &SPECIES[party[bt_active].species];
-    draw_char(2, 14, bt_cursor == 0 ? '>' : ' ');
-    draw_str(4, 14, s->moves[0].name);
-    draw_char(2, 16, bt_cursor == 1 ? '>' : ' ');
-    draw_str(4, 16, s->moves[1].name);
+    // 2x2 grid: index = row*2 + col
+    for (int i = 0; i < 4; i++) {
+        if (s->moves[i].power == 0) continue;
+        int x = (i & 1) ? 18 : 4;
+        int y = (i & 2) ? 16 : 14;
+        draw_char(x - 2, y, bt_cursor == i ? '>' : ' ');
+        draw_str(x, y, s->moves[i].name);
+    }
     draw_str(2, 18, "B: BACK");
 }
-static void start_battle(void) {
-    foe.species = WILD_TABLE[rng_range(4)];
-    foe.level = 2 + rng_range(3);
-    foe.xp = 0;
-    foe.hp = mon_maxhp(&foe);
+static void battle_common_setup(void) {
     bt_active = 0;
     while (bt_active < party_n && party[bt_active].hp <= 0) bt_active++;
     disp_hp_mine = party[bt_active].hp;
     disp_hp_foe = foe.hp;
     bt_result = 0;
     bt_caught = 0;
+    guide_seen[foe.species] = 1;
     load_critter_obj(OT_ENEMY, foe.species, 0, 0);
     load_critter_obj(OT_MINE, party[bt_active].species, 1, 1);
     oam_hide_all();
     text_clear();
     battle_draw_info();
-    make_msg2(bt_line1, "A WILD ", SPECIES[foe.species].name);
-    battle_msg(bt_line1, "APPEARED!");
     bt_phase = BP_INTRO;
     REG_DISPCNT &= ~DCNT_BG2;
     REG_DISPCNT |= DCNT_BG1;
     game_state = ST_BATTLE;
+}
+static void start_battle_ex(const u8* table, int n, int lvl_base, int lvl_span) {
+    foe.species = table[rng_range(n)];
+    foe.level = lvl_base + (int)rng_range(lvl_span);
+    foe.xp = 0;
+    foe.hp = mon_maxhp(&foe);
+    foe.status = ST_NONE;
+    bt_trainer = 0;
+    battle_common_setup();
+    make_msg2(bt_line1, "A WILD ", SPECIES[foe.species].name);
+    battle_msg(bt_line1, "APPEARED!");
+}
+static void start_boss_battle(void) {
+    static const u8 boss_sp[3] = { 5, 10, 7 };       // YIPSTER, SANDJACK, EMBERBULL
+    static const u8 boss_lv[3] = { 10, 11, 13 };
+    for (int i = 0; i < 3; i++) {
+        boss_party[i].species = boss_sp[i];
+        boss_party[i].level = boss_lv[i];
+        boss_party[i].xp = 0;
+        boss_party[i].hp = mon_maxhp(&boss_party[i]);
+        boss_party[i].status = ST_NONE;
+    }
+    boss_idx = 0;
+    foe = boss_party[0];
+    bt_trainer = 1;
+    battle_common_setup();
+    battle_msg("RANCH BOSS ROSS", "WANTS TO BATTLE!");
+}
+static void send_next_foe(void) {
+    boss_idx++;
+    foe = boss_party[boss_idx];
+    foe.hp = mon_maxhp(&foe);
+    foe.status = ST_NONE;
+    guide_seen[foe.species] = 1;
+    load_critter_obj(OT_ENEMY, foe.species, 0, 0);
+    disp_hp_foe = foe.hp;
+    make_msg2(bt_line1, "ROSS SENT OUT ", SPECIES[foe.species].name);
+    int i = 0; while (bt_line1[i]) i++;
+    bt_line1[i++] = '!'; bt_line1[i] = 0;
+    battle_msg(bt_line1, 0);
+    bt_after_msg = BP_MENU;
+    bt_phase = BP_MSG_WAIT;
 }
 static void battle_switch_in(int idx) {
     bt_active = idx;
@@ -433,7 +586,9 @@ static int calc_damage(Member* att, Member* def, int move_idx) {
     const Move* mv = &SPECIES[att->species].moves[move_idx];
     int den;
     int mult = type_mult(mv->type, SPECIES[def->species].type, &den);
-    int dmg = ((2 * att->level / 5 + 2) * mv->power * mon_atk(att) / mon_def(def)) / 50 + 2;
+    int atk = mon_atk(att);
+    if (att->status == ST_BURN) atk /= 2;  // burn halves attack
+    int dmg = ((2 * att->level / 5 + 2) * mv->power * atk / mon_def(def)) / 50 + 2;
     dmg = dmg * mult / den;
     dmg = dmg * (85 + (int)rng_range(16)) / 100;
     if (dmg < 1) dmg = 1;
@@ -448,17 +603,44 @@ static int move_effective(Member* att, Member* def, int move_idx) {
     return 1;
 }
 static int rs_attacker, rs_move, rs_timer, rs_stage, rs_dmg, rs_eff;
-static void resolve_begin_attack(int who) {
+static int rs_inflict = 0, rs_skip = 0, rs_dot_only = 0;
+static void begin_move(int who) {
     Member* att = who ? &foe : &party[bt_active];
     Member* def = who ? &party[bt_active] : &foe;
     rs_attacker = who;
-    rs_move = who ? (rng_range(100) < 60 ? 1 : 0) : pending_my_move;
+    rs_move = who ? (int)rng_range(mon_nmoves(foe.species)) : pending_my_move;
     rs_dmg = calc_damage(att, def, rs_move);
     rs_eff = move_effective(att, def, rs_move);
-    make_msg2(bt_line1, SPECIES[att->species].name, " USED");
-    battle_msg(bt_line1, SPECIES[att->species].moves[rs_move].name);
+    rs_inflict = 0;
+    rs_skip = 0;
+    if (att->status == ST_DROWSE && rng_range(100) < 40) {
+        rs_skip = 1; rs_dmg = 0; rs_eff = 1;  // drowse: chance to lose the turn
+        make_msg2(bt_line1, SPECIES[att->species].name, " IS DROWSY...");
+        battle_msg(bt_line1, "IT DOZED RIGHT OFF!");
+    } else {
+        make_msg2(bt_line1, SPECIES[att->species].name, " USED");
+        battle_msg(bt_line1, SPECIES[att->species].moves[rs_move].name);
+    }
     rs_stage = 0;
     rs_timer = 0;
+}
+static void resolve_begin_attack(int who) {
+    Member* att = who ? &foe : &party[bt_active];
+    // burn / poison chip damage lands before the afflicted critter moves
+    if ((att->status == ST_BURN || att->status == ST_POISON) && att->hp > 0) {
+        int dot = mon_maxhp(att) / 8;
+        if (dot < 1) dot = 1;
+        int nh = (int)att->hp - dot;  // hp is u16: clamp signed, never wrap
+        att->hp = nh < 0 ? 0 : (u16)nh;
+        make_msg2(bt_line1, SPECIES[att->species].name, " IS HURT BY");
+        battle_msg(bt_line1, att->status == ST_BURN ? "ITS BURN!" : "THE POISON!");
+        rs_attacker = who;
+        rs_dot_only = att->hp <= 0;
+        rs_stage = 20;
+        rs_timer = 0;
+        return;
+    }
+    begin_move(who);
 }
 static void exit_battle(void);
 static void battle_end(int result);
@@ -488,20 +670,40 @@ static void after_attack(void) {
         bt_phase = BP_MENU;
     }
 }
+static void status_msg(Member* m, int st) {
+    make_msg2(bt_line1, SPECIES[m->species].name,
+              st == ST_BURN ? " WAS BURNED!" : st == ST_POISON ? " WAS POISONED!" : " GOT DROWSY!");
+    battle_msg(bt_line1, 0);
+}
 static void resolve_update(void) {
     rs_timer++;
     Member* def = rs_attacker ? &party[bt_active] : &foe;
-    if (rs_stage == 0 && rs_timer > 45) { rs_stage = 1; rs_timer = 0; }
+    Member* att = rs_attacker ? &foe : &party[bt_active];
+    if (rs_stage == 20 && rs_timer > 55) {  // burn/poison chip message pause
+        if (rs_dot_only) { rs_stage = 99; after_attack(); }
+        else begin_move(rs_attacker);
+    }
+    else if (rs_stage == 0 && rs_timer > 45) { rs_stage = 1; rs_timer = 0; }
     else if (rs_stage == 1 && rs_timer > 10) {
-        def->hp -= rs_dmg;
-        if (def->hp < 0) def->hp = 0;
+        int nh = (int)def->hp - rs_dmg;  // hp is u16: clamp signed, never wrap
+        def->hp = nh < 0 ? 0 : (u16)nh;
+        // roll for the move's status effect on a standing, clean target
+        if (!rs_skip && def->hp > 0 && def->status == ST_NONE) {
+            const Move* mv = &SPECIES[att->species].moves[rs_move];
+            if (mv->eff && (int)rng_range(100) < mv->eff_chance) {
+                def->status = (u8)mv->eff;
+                rs_inflict = mv->eff;
+            }
+        }
         rs_stage = 2; rs_timer = 0;
     } else if (rs_stage == 2 && rs_timer > 25) {
         if (rs_eff == 2) { battle_msg("IT'S SUPER EFFECTIVE!", 0); rs_stage = 3; rs_timer = 0; }
         else if (rs_eff == 0) { battle_msg("IT'S NOT VERY EFFECTIVE...", 0); rs_stage = 3; rs_timer = 0; }
+        else if (rs_inflict) { status_msg(def, rs_inflict); rs_inflict = 0; rs_stage = 3; rs_timer = 0; }
         else rs_stage = 4;
     } else if (rs_stage == 3 && rs_timer > 40) {
-        rs_stage = 4;
+        if (rs_inflict) { status_msg(def, rs_inflict); rs_inflict = 0; rs_timer = 0; }
+        else rs_stage = 4;
     } else if (rs_stage == 4) {
         after_attack();
     }
@@ -521,27 +723,57 @@ static int award_xp(void) {
     return leveled;
 }
 static void exit_battle(void) {
+    for (int i = 0; i < party_n; i++) party[i].status = ST_NONE;  // statuses clear after battle
+    foe.status = ST_NONE;
+    bt_trainer = 0;
     oam_hide_all();
     text_clear();
+    load_palettes();  // battle overwrote OBJ palette banks 0-2 (NPC banks live there)
     REG_DISPCNT |= DCNT_BG2;
     REG_DISPCNT &= ~DCNT_BG1;
     save_game(pl_x, pl_y);
     game_state = ST_WORLD;
 }
+// what follows a won fight: next boss critter, the badge, or leaving
+static int post_win_next(void) {
+    if (bt_trainer && boss_idx < 2) return BP_NEXTFOE;
+    if (bt_trainer && boss_idx == 2) return BP_BADGE;
+    return BP_EXIT;
+}
 static void battle_end(int result) {
     if (result == 1) {
-        if (!bt_caught && award_xp()) {
-            Member* m = &party[bt_active];
+        if (bt_caught) { exit_battle(); return; }
+        Member* m = &party[bt_active];
+        int leveled = award_xp();
+        int evo = SPECIES[m->species].evo != 0xFF && m->level >= EVO_LEVEL;
+        if (leveled) {
             make_msg2(bt_line1, SPECIES[m->species].name, " GREW TO LV");
             int i = 0; while (bt_line1[i]) i++;
             if (m->level >= 10) bt_line1[i++] = '0' + m->level / 10;
             bt_line1[i++] = '0' + m->level % 10;
             bt_line1[i++] = '!'; bt_line1[i] = 0;
             battle_msg(bt_line1, 0);
-            bt_phase = BP_MSG_WAIT; bt_after_msg = BP_EXIT;
+            bt_phase = BP_MSG_WAIT;
+            bt_after_msg = evo ? BP_EVOLVE1 : post_win_next();
             return;
         }
-        exit_battle();
+        if (evo) {
+            make_msg2(bt_line1, "WHAT? ", SPECIES[m->species].name);
+            int i = 0; while (bt_line1[i]) i++;
+            const char* s = " IS EVOLVING!";
+            int j = 0; while (s[j]) bt_line1[i++] = s[j++];
+            bt_line1[i] = 0;
+            battle_msg(bt_line1, 0);
+            bt_phase = BP_MSG_WAIT; bt_after_msg = BP_EVOLVE2;
+            return;
+        }
+        int nxt = post_win_next();
+        if (nxt == BP_NEXTFOE) send_next_foe();
+        else if (nxt == BP_BADGE) {
+            has_badge = 1;
+            battle_msg("RANCH BADGE EARNED!", "ROSS TIPS HIS HAT TO YOU.");
+            bt_phase = BP_MSG_WAIT; bt_after_msg = BP_EXIT;
+        } else exit_battle();
     } else if (result == 2) {
         exit_battle();
     } else if (result == 3) {
@@ -559,6 +791,26 @@ static void battle_end(int result) {
         battle_msg(bt_line1, 0);
         bt_phase = BP_MSG_WAIT; bt_after_msg = BP_MENU;
     }
+}
+static void apply_evolution(void) {
+    Member* m = &party[bt_active];
+    char old_name[16];
+    int i = 0;
+    while (SPECIES[m->species].name[i]) { old_name[i] = SPECIES[m->species].name[i]; i++; }
+    old_name[i] = 0;
+    int oldmax = mon_maxhp(m);
+    m->species = SPECIES[m->species].evo;
+    m->hp += mon_maxhp(m) - oldmax;
+    if (m->hp > mon_maxhp(m)) m->hp = mon_maxhp(m);
+    m->status = ST_NONE;
+    guide_seen[m->species] = 1;
+    guide_caught[m->species] = 1;
+    load_critter_obj(OT_MINE, m->species, 1, 1);
+    disp_hp_mine = m->hp;
+    make_msg2(bt_line1, old_name, " EVOLVED INTO");
+    char l2[32];
+    make_msg2(l2, SPECIES[m->species].name, "!");
+    battle_msg(bt_line1, l2);
 }
 static void battle_update(void) {
     if (disp_hp_mine < party[bt_active].hp) disp_hp_mine++;
@@ -601,7 +853,10 @@ static void battle_update(void) {
         if (key_hit(KEY_A)) {
             if (bt_cursor == 0) { bt_cursor = 0; battle_moves_draw(); bt_phase = BP_MOVES; }
             else if (bt_cursor == 1) {
-                if (orbs <= 0) {
+                if (bt_trainer) {
+                    battle_msg("CAN'T SNARE A PARTNERED", "CRITTER, PARTNER.");
+                    bt_phase = BP_MSG_WAIT; bt_after_msg = BP_MENU;
+                } else if (orbs <= 0) {
                     battle_msg("NO SNARE ORBS LEFT!", "PROF. SAGE HANDS THEM OUT.");
                     bt_phase = BP_MSG_WAIT; bt_after_msg = BP_MENU;
                 } else {
@@ -610,7 +865,10 @@ static void battle_update(void) {
                     bt_phase = BP_CATCH; bt_step = 0; bt_timer = 0;
                 }
             } else {
-                if (rng_range(100) < 60) {
+                if (bt_trainer) {
+                    battle_msg("CAN'T RUN FROM", "THE RANCH BOSS!");
+                    bt_phase = BP_MSG_WAIT; bt_after_msg = BP_MENU;
+                } else if (rng_range(100) < 60) {
                     battle_msg("GOT AWAY SAFELY!", 0);
                     bt_result = 2; bt_phase = BP_MSG_WAIT; bt_after_msg = BP_DONE;
                 } else {
@@ -622,7 +880,16 @@ static void battle_update(void) {
         }
         break;
     case BP_MOVES:
-        if (key_hit(KEY_UP) || key_hit(KEY_DOWN)) { bt_cursor ^= 1; battle_moves_draw(); }
+        if (key_hit(KEY_UP) || key_hit(KEY_DOWN)) {
+            int t = bt_cursor ^ 2;
+            if (t < mon_nmoves(party[bt_active].species)) bt_cursor = t;
+            battle_moves_draw();
+        }
+        if (key_hit(KEY_LEFT) || key_hit(KEY_RIGHT)) {
+            int t = bt_cursor ^ 1;
+            if (t < mon_nmoves(party[bt_active].species)) bt_cursor = t;
+            battle_moves_draw();
+        }
         if (key_hit(KEY_B)) { bt_cursor = 0; battle_menu_draw(); bt_phase = BP_MENU; }
         if (key_hit(KEY_A)) {
             pending_my_move = bt_cursor;
@@ -642,6 +909,26 @@ static void battle_update(void) {
             else if (bt_after_msg == BP_RESOLVE) { resolve_begin_attack(1); bt_phase = BP_RESOLVE; }
             else if (bt_after_msg == BP_DONE) bt_phase = BP_DONE;
             else if (bt_after_msg == BP_EXIT) exit_battle();
+            else if (bt_after_msg == BP_EVOLVE1) {
+                Member* m = &party[bt_active];
+                make_msg2(bt_line1, "WHAT? ", SPECIES[m->species].name);
+                int i = 0; while (bt_line1[i]) i++;
+                const char* s = " IS EVOLVING!";
+                int j = 0; while (s[j]) bt_line1[i++] = s[j++];
+                bt_line1[i] = 0;
+                battle_msg(bt_line1, 0);
+                bt_after_msg = BP_EVOLVE2;
+            }
+            else if (bt_after_msg == BP_EVOLVE2) {
+                apply_evolution();
+                bt_after_msg = post_win_next();
+            }
+            else if (bt_after_msg == BP_NEXTFOE) send_next_foe();
+            else if (bt_after_msg == BP_BADGE) {
+                has_badge = 1;
+                battle_msg("RANCH BADGE EARNED!", "ROSS TIPS HIS HAT TO YOU.");
+                bt_after_msg = BP_EXIT;
+            }
         }
         break;
     case BP_CATCH:
@@ -652,6 +939,7 @@ static void battle_update(void) {
             int missing = mon_maxhp(&foe) - foe.hp;
             int chance = 30 + (missing * 55) / mon_maxhp(&foe);
             if ((int)rng_range(100) < chance) {
+                guide_caught[foe.species] = 1;
                 make_msg2(bt_line1, "GOTCHA! ", SPECIES[foe.species].name);
                 if (party_n < 6) {
                     party[party_n] = foe;
@@ -701,6 +989,14 @@ static void dlg_advance(void) {
             save_game(pl_x, pl_y);
         } else dlg_close();
         break;
+    case 31:  // Boss Ross, page 1 -> page 2
+        dlg_id = 32;
+        dlg_show("I'M ROSS. BEAT MY THREE", "AND THE BADGE IS YOURS.", "NO RUNNIN'. NO SNARES.");
+        break;
+    case 32:  // Boss Ross, page 2 -> battle
+        dlg_close();
+        start_boss_battle();
+        break;
     default:
         dlg_close();
         break;
@@ -709,23 +1005,56 @@ static void dlg_advance(void) {
 static const char* sign_text(int tx, int ty, const char** b) {
     if (tx == 22 && ty == 14) { *b = "HEALING INSIDE. FREE."; return "REST HOUSE"; }
     if (tx == 32 && ty == 28) { *b = "NO DIVING. SERIOUSLY."; return "POSSE POND"; }
+    if (tx == 49 && ty == 15) { *b = "BADGE AWAITS THE BOLD."; return "EAST: ROSS RANCH."; }
+    if (tx == 48 && ty == 31) { *b = "DARK. WATCH YOUR STEP."; return "ECHO CAVE"; }
     *b = "CRITTERS MAY POUNCE."; return "TALL GRASS AHEAD.";
 }
 
 // ------------------------------------------------------------------ world update
 static int last_tile_x = -1, last_tile_y = -1;
 static int pl_anim_t = 0;
+// ------------------------------------------------------------------ field guide
+static void guide_draw(void) {
+    text_clear();
+    oam_hide_all();  // full-screen page: world sprites stay out of the way
+    draw_box(0, 0, 30, 20);
+    draw_str(2, 1, "FIELD GUIDE");
+    int seen = 0, caught = 0;
+    for (int sp = 0; sp < NSPEC; sp++) {
+        if (guide_seen[sp]) seen++;
+        if (guide_caught[sp]) caught++;
+    }
+    draw_str(16, 1, "SEEN");
+    draw_int(21, 1, seen);
+    draw_str(23, 1, "GOT");
+    draw_int(27, 1, caught);
+    for (int sp = 0; sp < NSPEC; sp++) {
+        int x = sp < 9 ? 2 : 16;
+        int y = 2 + (sp % 9) * 2;
+        if (guide_caught[sp]) tput(x, y, 138);       // jade block = caught
+        else if (guide_seen[sp]) tput(x, y, 137);    // white block = seen only
+        if (guide_seen[sp]) draw_str(x + 2, y, SPECIES[sp].name);
+        else draw_str(x + 2, y, "----------");
+    }
+}
+
 static void world_update(void) {
     if (dlg_id) {
-        if (key_hit(KEY_A) || key_hit(KEY_B)) dlg_advance();
-        world_sprites();
+        if (dlg_id == 6) {  // posse summary: A opens the Field Guide, B closes
+            if (key_hit(KEY_A)) { dlg_id = 20; guide_draw(); }
+            else if (key_hit(KEY_B) || key_hit(KEY_START)) dlg_close();
+        } else if (dlg_id == 20) {  // Field Guide: any button closes
+            if (key_hit(KEY_A) || key_hit(KEY_B) || key_hit(KEY_START)) dlg_close();
+        } else if (key_hit(KEY_A) || key_hit(KEY_B)) dlg_advance();
+        if (game_state == ST_WORLD && dlg_id != 20) world_sprites();
         return;
     }
+    int spd = key_held(KEY_B) ? 4 : 2;  // hold B to run
     int dx = 0, dy = 0;
-    if (key_held(KEY_LEFT)) { dx = -2; pl_dir = 2; }
-    else if (key_held(KEY_RIGHT)) { dx = 2; pl_dir = 3; }
-    else if (key_held(KEY_UP)) { dy = -2; pl_dir = 1; }
-    else if (key_held(KEY_DOWN)) { dy = 2; pl_dir = 0; }
+    if (key_held(KEY_LEFT)) { dx = -spd; pl_dir = 2; }
+    else if (key_held(KEY_RIGHT)) { dx = spd; pl_dir = 3; }
+    else if (key_held(KEY_UP)) { dy = -spd; pl_dir = 1; }
+    else if (key_held(KEY_DOWN)) { dy = spd; pl_dir = 0; }
     int moving = (dx || dy);
     if (dx) {
         int nx = pl_x + dx;
@@ -744,13 +1073,21 @@ static void world_update(void) {
     cam_y = pl_y + 8 - 80; if (cam_y < 0) cam_y = 0; if (cam_y > MAP_H * 8 - 160) cam_y = MAP_H * 8 - 160;
     REG_BG2HOFS = (u16)cam_x;
     REG_BG2VOFS = (u16)cam_y;
-    // encounters on entering a new grass tile
+    // encounters on entering a new tile; the tile picks the zone's table
     int ftx = (pl_x + 8) / 8, fty = (pl_y + 14) / 8;
     if ((ftx != last_tile_x || fty != last_tile_y)) {
         last_tile_x = ftx; last_tile_y = fty;
-        if (moving && tile_grass[tile_at(ftx, fty)] && rng_range(10) == 0 && party_n > 0) {
-            start_battle();
-            return;
+        if (moving && party_n > 0) {
+            int t = tile_at(ftx, fty);
+            if (tile_grass[t] && rng_range(10) == 0) {
+                if (t == 26 || t == 27) start_battle_ex(DESERT_TABLE, 5, 5, 4);
+                else start_battle_ex(TOWN_TABLE, 5, 2, 3);
+                return;
+            }
+            if (t == 29 && rng_range(16) == 0) {  // Echo Cave floor
+                start_battle_ex(CAVE_TABLE, 3, 6, 4);
+                return;
+            }
         }
     }
     // interact
@@ -761,6 +1098,11 @@ static void world_update(void) {
         int ni = npc_at_tile(tx, ty);
         if (ni == 0) { dlg_id = 1; dlg_show(NPCS[0].line1, NPCS[0].line2, "ONE NAP, COMING UP."); }
         else if (ni == 1) { dlg_id = 3; dlg_show(NPCS[1].line1, NPCS[1].line2, 0); }
+        else if (ni == 2) { dlg_id = 7; dlg_show(NPCS[2].line1, NPCS[2].line2, "ECHO CAVE HUMS AT NIGHT."); }
+        else if (ni == 3) {
+            if (has_badge) { dlg_id = 30; dlg_show("THAT BADGE LOOKS GOOD", "ON YOU, PARTNER.", 0); }
+            else { dlg_id = 31; dlg_show(NPCS[3].line1, NPCS[3].line2, 0); }
+        }
         else if (tile_at(tx, ty) == 22) {
             const char* b;
             const char* a = sign_text(tx, ty, &b);
@@ -777,10 +1119,13 @@ static void world_update(void) {
         l1[i++] = '0' + m->level % 10; l1[i] = 0;
         make_msg2(l2, "POSSE: ", "");
         i = 0; while (l2[i]) i++;
-        l2[i++] = '0' + party_n; l2[i] = 0;
+        l2[i++] = '0' + party_n;
+        const char* s = "  ORBS: ";
+        int j = 0; while (s[j]) l2[i++] = s[j++];
+        if (orbs >= 10) l2[i++] = '0' + orbs / 10;
+        l2[i++] = '0' + orbs % 10; l2[i] = 0;
         dlg_id = 6;
-        dlg_show(l1, l2, "SNARE ORBS IN YOUR BAG:");
-        draw_int(26, 18, orbs);
+        dlg_show(l1, l2, has_badge ? "A: GUIDE  *RANCH BADGE*" : "A: FIELD GUIDE");
     }
     world_sprites();
 }
@@ -814,10 +1159,14 @@ static void choose_update(void) {
             party[0].level = 5;
             party[0].xp = 0;
             party[0].hp = mon_maxhp(&party[0]);
+            party[0].status = ST_NONE;
             party_n = 1;
             orbs = 5;
+            guide_seen[choose_sel] = 1;
+            guide_caught[choose_sel] = 1;
             oam_hide_all();
             text_clear();
+            load_palettes();  // the choice screen overwrote NPC palette banks 1-2
             REG_DISPCNT |= DCNT_BG2;
             REG_DISPCNT &= ~DCNT_BG1;
             save_game(pl_x, pl_y);
